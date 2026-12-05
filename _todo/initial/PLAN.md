@@ -35,7 +35,7 @@ untuk kolom *Unggah Polygon Posisi Lokasi* di **OSS RBA (KKPR)**:
 | Basemap jalan | OpenStreetMap, CartoDB, OpenTopoMap | gratis |
 | Google Maps | Tile Google **tanpa API key melanggar ToS**; disediakan opsional via ENV `VITE_GOOGLE_TILES=1` (risiko ditanggung). **Rekomendasi: Esri** | legal & gratis |
 | Geocoding | Nominatim (OSM) — max 1 req/detik | gratis |
-| Hitung luas/validasi di FE | @turf/area, @turf/kinks | ringan |
+| Hitung luas/validasi di FE | Luas: rumus elipsoid WGS 84 sendiri (sama dengan backend); @turf/kinks untuk cek cepat | luas di layar = luas di .dbf |
 
 ## 4. Arsitektur
 ```

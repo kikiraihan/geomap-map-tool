@@ -6,6 +6,9 @@ import (
 )
 
 // kotak ±100 m di sekitar Monas, Jakarta
+// BigRef luas acuan pyproj untuk kotak 0.01° di Kalimantan.
+const BigRef = 1230862.5030677468
+
 var square = Ring{{106.8270, -6.1750}, {106.8279, -6.1750}, {106.8279, -6.1759}, {106.8270, -6.1759}, {106.8270, -6.1750}}
 
 func TestMercatorRoundTrip(t *testing.T) {
@@ -22,9 +25,14 @@ func TestMercatorRoundTrip(t *testing.T) {
 
 func TestArea(t *testing.T) {
 	a := RingGeodesicArea(square)
-	// 0.0009° x 0.0009° di lintang -6 ≈ 99.5 m x 99.5 m ≈ 9,900 m²
-	if a < 9700 || a > 10100 {
-		t.Fatalf("luas di luar perkiraan: %f", a)
+	// acuan: pyproj Geod(ellps="WGS84").polygon_area_perimeter = 9914.0279 m²
+	if math.Abs(a-9914.0279) > 0.05 {
+		t.Fatalf("luas di luar acuan elipsoid: %f", a)
+	}
+	// bidang besar ±1 km x 1 km di Kalimantan, acuan pyproj
+	big := Ring{{116.0, 0.5}, {116.01, 0.5}, {116.01, 0.49}, {116.0, 0.49}, {116.0, 0.5}}
+	if b := RingGeodesicArea(big); math.Abs(b-BigRef)/BigRef > 1e-6 {
+		t.Fatalf("luas besar %f, acuan %f", b, BigRef)
 	}
 }
 

@@ -4,28 +4,47 @@ import "math"
 
 func rad(d float64) float64 { return d * math.Pi / 180 }
 
-// RingGeodesicArea menghitung luas (m², selalu positif) ring lon/lat pada bola
-// dengan radius EarthRadius. Algoritma sama dengan @turf/area sehingga hasil
-// di frontend dan backend konsisten.
+// Konstanta elipsoid WGS 84.
+const (
+	wgsA  = 6378137.0
+	wgsF  = 1 / 298.257223563
+	wgsE2 = wgsF * (2 - wgsF)
+)
+
+var wgsE = math.Sqrt(wgsE2)
+
+// authalicQ fungsi q(φ) untuk proyeksi equal-area pada elipsoid (Snyder, 1987).
+func authalicQ(phi float64) float64 {
+	s := math.Sin(phi)
+	es := wgsE * s
+	return (1 - wgsE2) * (s/(1-wgsE2*s*s) - (1/(2*wgsE))*math.Log((1-es)/(1+es)))
+}
+
+// RingGeodesicArea menghitung luas (m², selalu positif) ring lon/lat pada
+// elipsoid WGS 84. Titik diproyeksikan ke Lambert Cylindrical Equal-Area
+// elipsoidal (x = a·λ, y = a·q(φ)/2) yang mempertahankan luas secara eksak,
+// lalu dihitung dengan rumus shoelace. Untuk bidang tanah (≤ puluhan km)
+// selisihnya terhadap luas geodesik eksak dapat diabaikan. Algoritma yang sama
+// dipakai di frontend (src/lib/geo.js) agar angka luas konsisten.
 func RingGeodesicArea(r Ring) float64 {
 	n := len(r)
 	if n < 3 {
 		return 0
 	}
-	total := 0.0
-	for i := 0; i < n; i++ {
-		var lo, mi, up Point
-		switch i {
-		case n - 2:
-			lo, mi, up = r[n-2], r[n-1], r[0]
-		case n - 1:
-			lo, mi, up = r[n-1], r[0], r[1]
-		default:
-			lo, mi, up = r[i], r[i+1], r[i+2]
-		}
-		total += (rad(up[0]) - rad(lo[0])) * math.Sin(rad(mi[1]))
+	// gunakan bujur relatif terhadap titik pertama untuk presisi numerik
+	lon0 := r[0][0]
+	px := make([]float64, n)
+	py := make([]float64, n)
+	for i, p := range r {
+		px[i] = wgsA * rad(p[0]-lon0)
+		py[i] = wgsA * authalicQ(rad(p[1])) / 2
 	}
-	return math.Abs(total * EarthRadius * EarthRadius / 2)
+	s := 0.0
+	for i := 0; i < n; i++ {
+		j := (i + 1) % n
+		s += px[i]*py[j] - px[j]*py[i]
+	}
+	return math.Abs(s / 2)
 }
 
 // PolygonGeodesicArea = luas ring luar dikurangi lubang (m²).
@@ -49,12 +68,15 @@ func FeatureGeodesicArea(f Feature) float64 {
 	return a
 }
 
+// MeanEarthRadius radius rata-rata bumi (sama dengan @turf/helpers) untuk jarak.
+const MeanEarthRadius = 6371008.8
+
 // Haversine jarak dua titik lon/lat dalam meter.
 func Haversine(a, b Point) float64 {
 	dLat := rad(b[1] - a[1])
 	dLon := rad(b[0] - a[0])
 	h := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(rad(a[1]))*math.Cos(rad(b[1]))*math.Sin(dLon/2)*math.Sin(dLon/2)
-	return 2 * EarthRadius * math.Asin(math.Min(1, math.Sqrt(h)))
+	return 2 * MeanEarthRadius * math.Asin(math.Min(1, math.Sqrt(h)))
 }
 
 // FeaturePerimeter keliling (m) dari ring luar semua poligon.
