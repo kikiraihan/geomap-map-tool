@@ -1,14 +1,16 @@
 <script setup>
 // Halaman utama tool: cari lokasi -> buat poligon -> isi atribut -> validasi -> unduh SHP.
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import MapView from '../components/MapView.vue'
 import CoordinateDialog from '../components/CoordinateDialog.vue'
 import FeatureEditor from '../components/FeatureEditor.vue'
 import { store, addFeature, clearAll, focusAll, focusFeature, focusPoint, selected } from '../lib/store.js'
 import { polygonFromLatLngs, areaM2, fmt } from '../lib/geo.js'
 import { parseSinglePoint } from '../lib/coords.js'
-import { toFeatureCollection, toKML, toCSV, downloadBlob, downloadText, safeName } from '../lib/export.js'
+import { toFeatureCollection, downloadBlob, safeName } from '../lib/export.js'
 import * as api from '../lib/api.js'
+import { account, handleGateError, openPricing, openAuth, refreshMe, showDisclaimerOnce } from '../lib/account.js'
+import { reference, setImportedReference, clearImportedReference } from '../lib/reference.js'
 
 const mapRef = ref(null)
 const query = ref('')
@@ -26,9 +28,16 @@ const busy = ref(false)
 const exportErr = ref('')
 const editing = ref(false)
 const panelOpen = ref(true)
+const refImporting = ref(false)
+const refMsg = ref(null)
+
+onMounted(showDisclaimerOnce)
 
 const sel = computed(() => selected())
 const totalArea = computed(() => store.features.reduce((s, f) => s + areaM2(f.geometry), 0))
+// Paket gratis: luas total harus < batas (dicek ulang di server).
+const freeUser = computed(() => account.loaded && account.accounts && !account.plan.premium)
+const overFreeArea = computed(() => freeUser.value && store.features.length > 0 && totalArea.value >= account.free.max_area_m2)
 
 watch(
   () => store.features.map((f) => [f.geometry, f.name]),
@@ -103,6 +112,25 @@ async function onImport(e) {
   }
 }
 
+// Peta referensi untuk magnet: poligon di file ini tidak ikut diunduh, hanya jadi target snapping.
+async function onImportReference(e) {
+  const file = e.target.files?.[0]
+  e.target.value = ''
+  if (!file) return
+  refImporting.value = true
+  refMsg.value = null
+  try {
+    const res = await api.importFile(file)
+    setImportedReference(res.geojson, res.source)
+    reference.magnet = true
+    refMsg.value = { type: 'ok', text: `${res.geojson.features.length} poligon referensi dari ${res.source} siap jadi magnet.` }
+  } catch (err) {
+    refMsg.value = { type: 'err', text: err.message }
+  } finally {
+    refImporting.value = false
+  }
+}
+
 function toggleEdit() {
   editing.value = mapRef.value?.toggleEdit(store.selectedId) || false
 }
@@ -132,14 +160,24 @@ async function runValidate() {
 }
 
 async function downloadShp() {
+  return download('shp')
+}
+
+// Semua format diunduh lewat server supaya batas paket (gratis / Akses Penuh) berlaku sama.
+async function download(format) {
+  if (!store.features.length) return
   busy.value = true
   exportErr.value = ''
   try {
-    const { blob, filename } = await api.exportShp(fc(), { crs: crs.value, name: baseName.value })
+    const { blob, filename } = await api.exportFile(fc(), { format, crs: crs.value, name: baseName.value })
     downloadBlob(blob, filename)
-    report.value = await api.validate(fc())
-    reportStale.value = false
+    if (format === 'shp') {
+      report.value = await api.validate(fc())
+      reportStale.value = false
+    }
+    refreshMe().catch(() => {})
   } catch (e) {
+    if (handleGateError(e, () => download(format))) return
     exportErr.value = e.message
     if (e.report) {
       report.value = e.report
@@ -151,11 +189,7 @@ async function downloadShp() {
 }
 
 function downloadOther(kind) {
-  const f = store.features
-  if (!f.length) return
-  if (kind === 'geojson') downloadText(JSON.stringify(fc(), null, 2), `${baseName.value}.geojson`, 'application/geo+json')
-  if (kind === 'kml') downloadText(toKML(f), `${baseName.value}.kml`, 'application/vnd.google-earth.kml+xml')
-  if (kind === 'csv') downloadText(toCSV(f), `${baseName.value}_koordinat.csv`, 'text/csv')
+  return download(kind)
 }
 
 function gotoIssue(i) {
@@ -196,6 +230,19 @@ function gotoIssue(i) {
         <p class="hint">
           Klik titik-titik sudut lokasi di peta, klik titik pertama untuk menutup. Impor mendukung KML, KMZ, GeoJSON, dan SHP (.zip).
         </p>
+        <p class="hint">
+          🧲 <b>Magnet</b>: titik yang Anda klik menempel otomatis ke sudut/garis batas persil &amp; peta referensi.
+          Tahan <kbd>Alt</kbd> atau geser kursor menjauh untuk melepas.
+        </p>
+        <div class="row" style="margin-top: 6px; flex-wrap: wrap">
+          <label class="btn btn--sm" :class="{ disabled: refImporting }" title="Poligon dari file ini hanya jadi target magnet, tidak ikut diunduh">
+            {{ refImporting ? 'Mengimpor…' : '🧲 Impor peta referensi' }}
+            <input type="file" accept=".kml,.kmz,.geojson,.json,.zip" hidden @change="onImportReference" />
+          </label>
+          <span v-if="reference.importedName" class="hint" style="margin: 0">{{ reference.importedName }}</span>
+          <button v-if="reference.importedName" class="btn btn--sm btn--ghost" @click="clearImportedReference(); refMsg = null">Hapus</button>
+        </div>
+        <div v-if="refMsg" class="alert" :class="refMsg.type === 'ok' ? 'alert--ok' : 'alert--err'" style="margin-top: 6px">{{ refMsg.text }}</div>
         <div v-if="importMsg" class="alert" :class="importMsg.type === 'ok' ? 'alert--ok' : 'alert--err'" style="margin-top: 6px">
           {{ importMsg.text }}
           <div v-for="w in importMsg.warn" :key="w" class="hint">⚠ {{ w }}</div>
@@ -221,6 +268,22 @@ function gotoIssue(i) {
 
       <section>
         <h4><span class="step">4</span> Validasi &amp; unduh</h4>
+        <div v-if="account.loaded && account.accounts" class="plan-box" :class="{ premium: account.plan.premium }">
+          <template v-if="account.plan.premium">
+            <b>Akses Penuh aktif</b> — download sepuasnya, luas tanpa batas.
+          </template>
+          <template v-else>
+            <b>Paket Gratis</b>:
+            <template v-if="account.user">sisa {{ account.usage?.downloads_left ?? account.free.daily_downloads }}x download hari ini</template>
+            <template v-else>{{ account.free.daily_downloads }}x download/hari (perlu <a href="#" @click.prevent="openAuth('register')">akun gratis</a>)</template>
+            · luas &lt; {{ account.free.max_area_m2 }} m².
+            <a href="#" @click.prevent="openPricing()">Buka Akses Penuh</a>
+          </template>
+        </div>
+        <div v-if="overFreeArea" class="alert alert--warn" style="margin-bottom: 8px">
+          Luas {{ fmt.area(totalArea) }} melebihi batas paket Gratis (&lt; {{ account.free.max_area_m2 }} m²).
+          <a href="#" @click.prevent="openPricing()">Buka Akses Penuh</a> untuk mengunduh tanpa batas luas.
+        </div>
         <label class="label">Sistem koordinat output</label>
         <select v-model="crs" class="input">
           <option value="3857">WGS 84 / Mercator Auxiliary Sphere (EPSG:3857) — OSS RBA</option>
@@ -257,9 +320,9 @@ function gotoIssue(i) {
         <details class="more">
           <summary>Format lain</summary>
           <div class="row" style="margin-top: 6px">
-            <button class="btn btn--sm" :disabled="!store.features.length" @click="downloadOther('kml')">KML</button>
-            <button class="btn btn--sm" :disabled="!store.features.length" @click="downloadOther('geojson')">GeoJSON</button>
-            <button class="btn btn--sm" :disabled="!store.features.length" @click="downloadOther('csv')">CSV koordinat</button>
+            <button class="btn btn--sm" :disabled="busy || !store.features.length" @click="downloadOther('kml')">KML</button>
+            <button class="btn btn--sm" :disabled="busy || !store.features.length" @click="downloadOther('geojson')">GeoJSON</button>
+            <button class="btn btn--sm" :disabled="busy || !store.features.length" @click="downloadOther('csv')">CSV koordinat</button>
           </div>
         </details>
         <p class="hint">
@@ -311,6 +374,9 @@ function gotoIssue(i) {
 .report li.err { background: var(--danger-soft); color: #7d241b; }
 .report li.warn { background: var(--warn-soft); color: #6b4800; }
 .more { margin-top: 10px; font-size: 13.5px; }
+.plan-box { font-size: 13px; background: var(--warn-soft); color: #6b4800; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+.plan-box.premium { background: var(--ok-soft); color: #14583a; }
+kbd { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: #fff; }
 .more summary { cursor: pointer; color: var(--ink-2); }
 .map-area { position: relative; min-height: 0; }
 .panel-toggle {

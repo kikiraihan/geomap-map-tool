@@ -6,6 +6,7 @@ import * as api from '../lib/api.js'
 import { downloadBlob, safeName } from '../lib/export.js'
 import { addFeature, store, focusAll } from '../lib/store.js'
 import { fmt } from '../lib/geo.js'
+import { handleGateError, refreshMe } from '../lib/account.js'
 
 const router = useRouter()
 const file = ref(null)
@@ -45,8 +46,10 @@ async function convert() {
     const { blob, filename } = await api.convertFile(file.value, { crs: crs.value, name })
     downloadBlob(blob, filename)
     done.value = filename
+    refreshMe().catch(() => {})
   } catch (e) {
-    err.value = e.message
+    // Konverter juga mengikuti batas paket (gratis: 1x/hari, luas < 100 m²).
+    if (!handleGateError(e, convert)) err.value = e.message
   } finally {
     busy.value = false
   }

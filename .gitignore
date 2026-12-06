@@ -6,3 +6,5 @@ backend/bin/
 .env
 .env.local
 test-results/
+backups/
+.deploy-previous

@@ -126,3 +126,5 @@ textarea.input { resize: vertical; font-family: ui-monospace, Menlo, Consolas, m
 .mouse-pos { background: rgb(255 255 255 / 92%); padding: 3px 8px; border-radius: 6px; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; box-shadow: 0 1px 4px rgb(0 0 0 / 20%); }
 .feature-label { background: rgb(23 33 31 / 82%); color: #fff; border: 0; border-radius: 6px; font-weight: 600; font-size: 12px; box-shadow: none; padding: 2px 8px; }
 .feature-label::before { display: none; }
+.snap-hint { background: rgb(23 33 31 / 88%); color: #fff; border: 0; border-radius: 6px; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; padding: 3px 8px; box-shadow: none; }
+.snap-hint::before { display: none; }

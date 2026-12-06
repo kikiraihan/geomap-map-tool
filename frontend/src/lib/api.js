@@ -9,6 +9,9 @@ async function handle(res) {
       const err = new Error(data.error || `HTTP ${res.status}`)
       err.report = data.report
       err.status = res.status
+      // code: login_required (401) / upgrade_required (402, reason: area_limit | daily_quota)
+      err.code = data.code
+      err.data = data
       throw err
     }
     return data
@@ -44,6 +47,21 @@ export async function exportShp(fc, { crs = '3857', name = '' } = {}) {
   return { blob: await res.blob(), filename: filenameFrom(res, 'polygon_kkpr.zip') }
 }
 
+/**
+ * Ekspor lewat server (shp | kml | geojson | csv). Semua unduhan melewati batas paket akun
+ * (gratis: 1 poligon/hari & luas < 100 m²). Mengembalikan { blob, filename }.
+ */
+export async function exportFile(fc, { format = 'shp', crs = '3857', name = '' } = {}) {
+  const q = new URLSearchParams({ format, crs, name })
+  const res = await fetch(`${BASE}/api/export?${q}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(fc),
+  })
+  await handleNonJsonError(res)
+  return { blob: await res.blob(), filename: filenameFrom(res, `polygon_kkpr.${format === 'shp' ? 'zip' : format}`) }
+}
+
 async function handleNonJsonError(res) {
   if (res.ok) return
   await handle(res)
@@ -66,6 +84,33 @@ export async function convertFile(file, { crs = '3857', name = '' } = {}) {
   const res = await fetch(`${BASE}/api/convert?${q}`, { method: 'POST', body: fd })
   await handleNonJsonError(res)
   return { blob: await res.blob(), filename: filenameFrom(res, 'polygon_kkpr.zip') }
+}
+
+// ---------- akun & pembayaran ----------
+async function postJSON(path, body) {
+  const res = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body ?? {}),
+  })
+  return handle(res)
+}
+
+export const getConfig = () => fetch(`${BASE}/api/config`).then(handle)
+export const getMe = () => fetch(`${BASE}/api/me`).then(handle)
+export const login = (email, password) => postJSON('/api/auth/login', { email, password })
+export const register = (email, password, name) => postJSON('/api/auth/register', { email, password, name })
+export const logout = () => postJSON('/api/auth/logout')
+export const getPlans = () => fetch(`${BASE}/api/plans`).then(handle)
+export const createOrder = (plan) => postJSON('/api/orders', { plan })
+export const listOrders = () => fetch(`${BASE}/api/orders`).then(handle)
+export const refreshOrder = (id) => postJSON(`/api/orders/${encodeURIComponent(id)}/refresh`)
+
+/** Batas persil (GeoJSON) untuk satu petak bbox [minx, miny, maxx, maxy]. */
+export async function getParcels(bbox, signal) {
+  const res = await fetch(`${BASE}/api/parcels?bbox=${bbox.map((v) => v.toFixed(6)).join(',')}`, { signal })
+  if (!res.ok) return handle(res)
+  return res.json() // application/geo+json
 }
 
 /** Geocoding gratis via Nominatim (OpenStreetMap). Maks 1 permintaan/detik. */
