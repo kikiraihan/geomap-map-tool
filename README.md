@@ -7,7 +7,7 @@ Website tool gratis untuk membuat **Shapefile Polygon** posisi lokasi usaha yang
 - Output **.zip** berisi `.shp .shx .dbf .prj .cpg` langsung di root zip.
 - Validasi: ring tertutup, minimal 3 titik, tanpa self-intersection/spike, luas > 0, koordinat valid, peringatan di luar Indonesia / lebih dari 1 poligon.
 - Luas dihitung pada **elipsoid WGS 84** (identik di frontend & backend, selisih < 0,05 m² dibanding pyproj).
-- Produksi: **https://tools.geomap.web.id** (VPS yang sama dengan geomap.web.id) — lihat [`DEPLOY.md`](DEPLOY.md).
+- Produksi: **https://tools.geomap.id** (VPS yang sama dengan geomap.id) — lihat [`DEPLOY.md`](DEPLOY.md).
 
 ## Paket & pembayaran
 
@@ -24,7 +24,7 @@ Keduanya juga bisa diubah dari **dashboard admin** tanpa deploy ulang.
 ## Dashboard admin (`/admin`)
 
 Akun admin terpisah dari akun pengguna (cookie `gmt_admin`, sesi 12 jam). Buat admin pertama di server:
-`make admin EMAIL=admin@geomap.web.id PASSWORD='min-10-karakter'` lalu buka `https://tools.geomap.web.id/admin`.
+`make admin EMAIL=admin@geomap.web.id PASSWORD='min-10-karakter'` lalu buka `https://tools.geomap.id/admin`.
 
 | Halaman | Isi |
 |---|---|

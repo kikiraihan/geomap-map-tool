@@ -36,7 +36,7 @@ const contact = computed(() => account.config?.contact_email)
     <p class="hint">
       Pertanyaan:
       <a v-if="contact" :href="`mailto:${contact}`">{{ contact }}</a>
-      <a v-else href="https://geomap.web.id" target="_blank" rel="noopener">geomap.web.id</a>
+      <a v-else href="https://geomap.id" target="_blank" rel="noopener">geomap.id</a>
     </p>
   </div>
 </template>

@@ -11,7 +11,7 @@ import (
 
 type Config struct {
 	Env          string // production | development
-	PublicURL    string // https://tools.geomap.web.id (tanpa garis miring akhir)
+	PublicURL    string // https://tools.geomap.id (tanpa garis miring akhir)
 	Addr         string
 	StaticDir    string
 	DatabaseURL  string

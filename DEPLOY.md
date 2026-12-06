@@ -1,14 +1,14 @@
-# Deploy GeoMap Tools ke VPS geomap.web.id (`tools.geomap.web.id`)
+# Deploy GeoMap Tools ke VPS geomap.id (`tools.geomap.id`)
 
-GeoMap Tools berjalan di **VPS yang sama** dengan website utama **geomap.web.id** (repo
+GeoMap Tools berjalan di **VPS yang sama** dengan website utama **geomap.id** (repo
 `kikiraihan/geomap`, Laravel di `/var/www/geomap`). Keduanya tidak saling mengganggu: folder, nama
 project compose, container, volume, network, dan port berbeda. Pola CI/CD diambil dari
 `kikiraihan/pancar` (backup → pull → build → health check → rollback otomatis).
 
-| | geomap.web.id | **GeoMap Tools** |
+| | geomap.id | **GeoMap Tools** |
 |---|---|---|
 | Folder | `/var/www/geomap` | **`/var/www/geomap-tools`** |
-| Domain | geomap.web.id | **tools.geomap.web.id** |
+| Domain | geomap.id | **tools.geomap.id** |
 | Project compose | (nama folder) `geomap` | **`geomaptools`** |
 | Container | `geomap-app`, `geomap-nginx`, `geomap-pgsql` | **`geomaptools-app`, `geomaptools-db`** |
 | Port host `127.0.0.1` | **8080** (nginx), **5432** (pgsql) | **8085** (app), db **acak** |
@@ -35,7 +35,7 @@ Deploy (deploy.yml): SSH → /var/www/geomap-tools/scripts/deploy.sh
 - **Jangan** `docker compose down/restart/up` di `/var/www/geomap`; jangan `docker system prune`,
   `docker volume prune`, atau menghapus container/volume yang namanya tidak berawalan `geomaptools`.
 - **Jangan** mengedit server block nginx `geomap` atau `/etc/nginx/nginx.conf`. Tools hanya menambah
-  **satu file baru** `/etc/nginx/sites-available/tools.geomap.web.id`.
+  **satu file baru** `/etc/nginx/sites-available/tools.geomap.id`.
 - nginx host hanya di-`reload`, dan hanya kalau `sudo nginx -t` sukses (jangan `restart`/`stop`).
 - Semua port tools hanya `127.0.0.1` (bukan `0.0.0.0`).
 
@@ -98,27 +98,62 @@ make ps
 make admin EMAIL=admin@geomap.web.id PASSWORD='ganti-dengan-password-kuat'
 ```
 
-Dashboard: `https://tools.geomap.web.id/admin`. Admin lain dibuat dari menu **Akun Admin** (jangan
+Dashboard: `https://tools.geomap.id/admin`. Admin lain dibuat dari menu **Akun Admin** (jangan
 berbagi satu akun). Lupa password admin → jalankan `make admin` lagi dengan email yang sama
 (password diganti, akun diaktifkan, sesi lama dihapus).
 
 ## 3. DNS + nginx host + SSL
 
-1. DNS (registrar / Cloudflare) zona `geomap.web.id`: `A tools` → IP VPS yang sama dengan
-   `geomap.web.id`. Kalau memakai Cloudflare proxied, SSL mode **Full (strict)**.
+1. DNS (registrar / Cloudflare) zona `geomap.id`: `A tools` → IP VPS yang sama dengan
+   `geomap.id`. Kalau memakai Cloudflare proxied, SSL mode **Full (strict)**.
 2. Pasang server block (pola sama dengan `_how_to/deploy-server.md` di repo geomap):
 
 ```bash
-sudo cp /var/www/geomap-tools/deploy/nginx-host-tools.conf /etc/nginx/sites-available/tools.geomap.web.id
-sudo ln -s /etc/nginx/sites-available/tools.geomap.web.id /etc/nginx/sites-enabled/
+sudo cp /var/www/geomap-tools/deploy/nginx-host-tools.conf /etc/nginx/sites-available/tools.geomap.id
+sudo ln -s /etc/nginx/sites-available/tools.geomap.id /etc/nginx/sites-enabled/
 sudo nginx -t
 sudo systemctl reload nginx
-curl -I http://tools.geomap.web.id
-sudo certbot --nginx -d tools.geomap.web.id
+curl -I http://tools.geomap.id
+sudo certbot --nginx -d tools.geomap.id
 ```
 
 Setelah certbot, cek blok 443 yang ditambahkan masih memuat `client_max_body_size 25m` dan
 `proxy_set_header X-Real-IP` (dibutuhkan batas per IP paket gratis). `TRUST_PROXY=true` di `.env`.
+
+### 3.1 Redirect domain lama `tools.geomap.web.id`
+
+Domain utama pindah dari `geomap.web.id` ke `geomap.id` (Desember 2026). Domain lama tetap
+diperpanjang dan server block-nya **jangan dihapus** — tautan lama dan endpoint lama harus tetap
+diarahkan ke domain baru (minimal 1 tahun, idealnya selamanya).
+
+- `http(s)://tools.geomap.web.id/...` → **301** (langsung satu kali) ke `https://tools.geomap.id/...` (path + query ikut).
+- `tools.geomap.web.id/api/*` → **308** (bukan 301) supaya request `POST` (mis. notifikasi
+  pembayaran) tidak berubah jadi `GET`.
+- Sertifikat `tools.geomap.web.id` tetap diperpanjang certbot; tanpa itu redirect HTTPS gagal.
+
+Contoh server block (file terpisah, mis. `/etc/nginx/sites-available/tools.geomap.web.id-redirect`):
+
+```nginx
+server {
+    listen 80;
+    listen 443 ssl;
+    server_name tools.geomap.web.id;
+
+    ssl_certificate     /etc/letsencrypt/live/tools.geomap.web.id/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/tools.geomap.web.id/privkey.pem;
+
+    location /api/ {
+        return 308 https://tools.geomap.id$request_uri;
+    }
+
+    location / {
+        return 301 https://tools.geomap.id$request_uri;
+    }
+}
+```
+
+Cek: `curl -sI https://tools.geomap.web.id/admin` → `301`, `Location: https://tools.geomap.id/admin`;
+`curl -sI -X POST https://tools.geomap.web.id/api/health` → `308`.
 
 ## 4. CI/CD GitHub Actions
 
@@ -157,9 +192,9 @@ Workflow `deploy.yml` hanya jalan dari `main` (push atau *Run workflow* manual).
 ## 5. DOKU (pembayaran Akses Penuh)
 
 1. Masuk **DOKU Back Office** → aktifkan **DOKU Checkout** (sandbox dulu). Siapkan halaman
-   `https://tools.geomap.web.id/syarat-ketentuan` dan `/kebijakan-privasi` (sudah ada, tinjau isinya).
+   `https://tools.geomap.id/syarat-ketentuan` dan `/kebijakan-privasi` (sudah ada, tinjau isinya).
 2. Ambil **Client ID** dan **Secret Key** → `DOKU_CLIENT_ID`, `DOKU_SECRET_KEY`, `DOKU_ENV=sandbox` di `.env`.
-3. Daftarkan **Notification URL**: `https://tools.geomap.web.id/api/payments/doku/notify`.
+3. Daftarkan **Notification URL**: `https://tools.geomap.id/api/payments/doku/notify`.
 4. `make deploy` (atau `docker compose up -d`) supaya env baru terbaca.
 5. Uji sandbox: masuk → ⚡ Akses Penuh → pilih paket → bayar di simulator DOKU → kembali ke `/akun`
    → status **Lunas**, label **PENUH** di menu.
@@ -216,7 +251,7 @@ tercatat di **Log Audit**. Nilai di **Pengaturan** menimpa `.env`; tombol "↺ .
 Rollback hanya memundurkan **kode**; migrasi SQL tidak ikut mundur — kalau perlu, restore backup
 pre-deploy.
 
-## 8. Tautan dari geomap.web.id (opsional)
+## 8. Tautan dari geomap.id (opsional)
 
 Repo `geomap` tidak perlu diubah agar tools berjalan. Kalau ingin menautkan, tambahkan menu/produk
-"Tools" yang mengarah ke `https://tools.geomap.web.id` lewat admin Filament (Produk / Landing Page).
+"Tools" yang mengarah ke `https://tools.geomap.id` lewat admin Filament (Produk / Landing Page).

@@ -1,4 +1,4 @@
-# GeoMap KKPR — perintah pengembangan & operasional VPS (tools.geomap.web.id)
+# GeoMap KKPR — perintah pengembangan & operasional VPS (tools.geomap.id)
 .PHONY: help install dev-backend dev-frontend build test test-integration run clean \
 	check-env up down restart logs ps psql backup restore deploy rollback health version \
 	grant password plans plan-price admin fmt-check ci

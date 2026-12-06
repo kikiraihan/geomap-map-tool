@@ -1,4 +1,4 @@
-# GeoMap Tools (tools.geomap.web.id) — satu image: API Go + SPA Vue.
+# GeoMap Tools (tools.geomap.id) — satu image: API Go + SPA Vue.
 # Tahap 1: build frontend. Tahap 2: build binary Go. Tahap 3: runtime minimal (non-root).
 
 # ---- build frontend ----

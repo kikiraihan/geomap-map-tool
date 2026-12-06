@@ -1,6 +1,6 @@
-name: Deploy ke VPS (tools.geomap.web.id)
+name: Deploy ke VPS (tools.geomap.id)
 
-run-name: "Deploy ${{ github.ref_name }} ke tools.geomap.web.id (${{ github.event_name == 'workflow_dispatch' && 'manual' || 'push' }} oleh @${{ github.actor }})"
+run-name: "Deploy ${{ github.ref_name }} ke tools.geomap.id (${{ github.event_name == 'workflow_dispatch' && 'manual' || 'push' }} oleh @${{ github.actor }})"
 
 on:
   push:
@@ -15,8 +15,8 @@ on:
 permissions:
   contents: read
 
-# VPS yang sama dengan geomap.web.id — group sendiri supaya dua deploy tools tidak jalan
-# bersamaan (deploy geomap.web.id memakai group `production-deploy`, tidak saling menunggu).
+# VPS yang sama dengan geomap.id — group sendiri supaya dua deploy tools tidak jalan
+# bersamaan (deploy geomap.id memakai group `production-deploy`, tidak saling menunggu).
 concurrency:
   group: deploy-geomap-tools-production
   cancel-in-progress: false
@@ -35,7 +35,7 @@ jobs:
     timeout-minutes: 30
     environment:
       name: production
-      url: https://tools.geomap.web.id
+      url: https://tools.geomap.id
     env:
       SSH_HOST: ${{ secrets.SSH_HOST }}
       SSH_USER: ${{ secrets.SSH_USER }}
@@ -75,7 +75,7 @@ jobs:
           {
             echo "### Deploy ${{ job.status }}"
             echo "- Commit: \`${{ github.sha }}\`"
-            echo "- Target: https://tools.geomap.web.id"
+            echo "- Target: https://tools.geomap.id"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Bersihkan kunci SSH
