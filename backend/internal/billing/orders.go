@@ -57,7 +57,7 @@ func (s *Service) createOrder(w http.ResponseWriter, r *http.Request) error {
 	if err := decode(r, &req); err != nil {
 		return err
 	}
-	if !s.Doku.Configured() {
+	if !s.PaymentsEnabled() {
 		return errf(503, "payment_unavailable", "Pembayaran online belum aktif. Hubungi admin GeoMap.")
 	}
 	var p Plan
@@ -296,6 +296,62 @@ func extendAccess(ctx context.Context, tx *sql.Tx, userID int64, hours int, sour
 	_, err = tx.ExecContext(ctx, `INSERT INTO access_grants(user_id, order_id, source, hours, valid_from, valid_until, note) VALUES($1,$2,$3,$4,$5,$6,$7)`,
 		userID, orderID, source, hours, from, until, note)
 	return until, err
+}
+
+// ReconcileOrder: cek status order ke DOKU (dipakai dashboard admin).
+func (s *Service) ReconcileOrder(ctx context.Context, id int64) error {
+	return s.reconcileOrder(ctx, id)
+}
+
+// GrantUser memberi akses penuh manual dari dashboard admin (adminID dicatat di riwayat).
+func GrantUser(ctx context.Context, db *sql.DB, userID int64, hours int, note string, adminID int64) (time.Time, error) {
+	if hours <= 0 || hours > 24*366*5 {
+		return time.Time{}, errors.New("jumlah jam harus 1 … 43920")
+	}
+	var until time.Time
+	err := inTx(ctx, db, func(tx *sql.Tx) error {
+		var id int64
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM users WHERE id=$1 FOR UPDATE`, userID).Scan(&id); err != nil {
+			return err
+		}
+		var err error
+		if until, err = extendAccess(ctx, tx, id, hours, "manual", sql.NullInt64{}, note); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE access_grants SET admin_id=$2 WHERE id=(SELECT max(id) FROM access_grants WHERE user_id=$1)`, id, adminID)
+		return err
+	})
+	return until, err
+}
+
+// SetAccessUntil mengatur akhir akses penuh secara langsung (nil/masa lalu = cabut akses).
+func SetAccessUntil(ctx context.Context, db *sql.DB, userID int64, until *time.Time, note string, adminID int64) error {
+	return inTx(ctx, db, func(tx *sql.Tx) error {
+		var old sql.NullTime
+		if err := tx.QueryRowContext(ctx, `SELECT premium_until FROM users WHERE id=$1 FOR UPDATE`, userID).Scan(&old); err != nil {
+			return err
+		}
+		now := time.Now()
+		oldEnd := now
+		if old.Valid && old.Time.After(now) {
+			oldEnd = old.Time
+		}
+		newEnd := now
+		var val any
+		if until != nil {
+			val = *until
+			if until.After(now) {
+				newEnd = *until
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET premium_until=$2 WHERE id=$1`, userID, val); err != nil {
+			return err
+		}
+		hours := int(newEnd.Sub(oldEnd).Round(time.Hour) / time.Hour)
+		_, err := tx.ExecContext(ctx, `INSERT INTO access_grants(user_id, source, hours, valid_from, valid_until, note, admin_id)
+			VALUES($1,'adjust',$2,$3,$4,$5,$6)`, userID, hours, now, newEnd, note, adminID)
+		return err
+	})
 }
 
 // Grant memberi akses penuh manual (mis. transfer bank langsung, kompensasi). CLI admin.

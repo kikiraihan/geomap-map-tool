@@ -94,7 +94,13 @@ chmod 600 .env
 make up         # build + up (± 3–5 menit pertama kali)
 make health     # {"status":"ok"}
 make ps
+# Akun dashboard admin pertama (superadmin). Password min. 10 karakter.
+make admin EMAIL=admin@geomap.web.id PASSWORD='ganti-dengan-password-kuat'
 ```
+
+Dashboard: `https://tools.geomap.web.id/admin`. Admin lain dibuat dari menu **Akun Admin** (jangan
+berbagi satu akun). Lupa password admin → jalankan `make admin` lagi dengan email yang sama
+(password diganti, akun diaktifkan, sesi lama dihapus).
 
 ## 3. DNS + nginx host + SSL
 
@@ -199,8 +205,13 @@ make restore FILE=backups/geomaptools-predeploy-<ts>.sql.gz
 make rollback                                  # ke commit sebelum deploy terakhir (atau SHA=...)
 make grant EMAIL=pelanggan@mail.com HOURS=168 NOTE="transfer manual BCA"   # akses penuh manual
 make password EMAIL=pelanggan@mail.com PASSWORD='password-baru'           # belum ada reset via email
+make admin EMAIL=admin@geomap.web.id PASSWORD='...' ROLE=superadmin      # buat/reset akun admin
 make psql
 ```
+
+Sebagian besar operasional harian (beri akses manual, cek order DOKU, ubah harga, blokir pengguna,
+ubah batas gratis / sumber persil / pengumuman) bisa dilakukan dari dashboard `/admin` — semuanya
+tercatat di **Log Audit**. Nilai di **Pengaturan** menimpa `.env`; tombol "↺ .env" mengembalikannya.
 
 Rollback hanya memundurkan **kode**; migrasi SQL tidak ikut mundur — kalau perlu, restore backup
 pre-deploy.

@@ -19,6 +19,27 @@ Website tool gratis untuk membuat **Shapefile Polygon** posisi lokasi usaha yang
 Semua unduhan (SHP, KML, GeoJSON, CSV, dan Konverter) dibuat di server dan diperiksa batas paketnya
 (`backend/internal/billing`). Batas gratis diatur di `.env` (`FREE_DAILY_DOWNLOADS`, `FREE_MAX_AREA_M2`),
 harga di tabel `plans` (`make plan-price`). Pola pembayaran sama dengan `kikiraihan/pancar`.
+Keduanya juga bisa diubah dari **dashboard admin** tanpa deploy ulang.
+
+## Dashboard admin (`/admin`)
+
+Akun admin terpisah dari akun pengguna (cookie `gmt_admin`, sesi 12 jam). Buat admin pertama di server:
+`make admin EMAIL=admin@geomap.web.id PASSWORD='min-10-karakter'` lalu buka `https://tools.geomap.web.id/admin`.
+
+| Halaman | Isi |
+|---|---|
+| Overview | pendapatan (hari ini/7/30 hari/total), pengguna, Akses Penuh aktif, unduhan, grafik 14 hari, peringatan konfigurasi |
+| Pengguna + detail | cari/filter; beri/atur/cabut Akses Penuh, blokir, paksa keluar, set password, catatan internal; riwayat order/akses/unduhan/log |
+| Unduhan | semua unduhan + statistik per format |
+| Order & Pembayaran | filter status/invoice/email, ringkasan, "Cek DOKU" manual |
+| Riwayat Akses | semua penambahan/perubahan Akses Penuh (DOKU, manual, diubah admin) |
+| Paket & Harga | ubah harga/durasi/label populer, aktif/nonaktif, paket baru |
+| Pengaturan | batas paket gratis, buka/tutup pembelian, sumber persil (magnet), pengumuman banner, email kontak — menimpa `.env`, langsung berlaku |
+| Akun Admin | tambah admin, ubah peran, reset password, nonaktifkan (superadmin) |
+| Log Audit | setiap tindakan admin tercatat |
+
+Peran: **support** (lihat data, blokir/catatan/password pengguna) → **finance** (+ akses penuh, order, paket)
+→ **superadmin** (+ pengaturan & akun admin).
 
 ## Magnet (snapping) & disclaimer
 
@@ -53,6 +74,8 @@ backend/                 Go 1.24 (stdlib + pgx + x/crypto/bcrypt)
   internal/geojson       codec GeoJSON
   internal/api           HTTP handler + penyajian SPA
   internal/billing       akun, sesi, kuota paket gratis, order DOKU
+  internal/admin         API dashboard admin (/api/admin/*), peran & log audit
+  internal/settings      pengaturan dinamis (tabel app_settings menimpa .env)
   internal/payments/doku klien DOKU Checkout (dari pancar)
   internal/parcels       proxy lapisan batas persil (magnet)
   internal/db            koneksi PostgreSQL + migrasi SQL ter-embed
@@ -73,6 +96,7 @@ _todo/initial            rencana (PLAN.md) & tracker implementasi (TRACKER.md)
 | GET/POST | `/api/orders`, `/api/orders/{id}/refresh` | beli Akses Penuh (DOKU), cek status |
 | POST | `/api/payments/doku/notify` | notifikasi DOKU (signature diverifikasi) |
 | GET | `/api/parcels?bbox=` | batas persil (GeoJSON) untuk magnet |
+| * | `/api/admin/...` | dashboard admin: `auth/*`, `overview`, `users`, `orders`, `grants`, `downloads`, `plans`, `settings`, `admins`, `audit` |
 | POST | `/api/import` | multipart `file` (.kml/.kmz/.geojson/.json/.zip) → GeoJSON + laporan |
 | POST | `/api/convert?crs=&name=` | multipart `file` → `.zip` shapefile |
 

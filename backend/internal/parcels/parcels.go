@@ -26,7 +26,11 @@ import (
 const MaxSpanDeg = 0.01
 
 type Proxy struct {
-	URL  string
+	URL string
+	// URLFunc (opsional) dipanggil tiap permintaan — dipakai agar URL sumber bisa diganti
+	// dari dashboard admin tanpa restart. Bila nil, URL dipakai.
+	URLFunc func() string
+
 	HTTP *http.Client
 	TTL  time.Duration
 
@@ -43,7 +47,17 @@ func New(url string) *Proxy {
 	return &Proxy{URL: url, HTTP: &http.Client{Timeout: 20 * time.Second}, TTL: 6 * time.Hour, cache: map[string]entry{}}
 }
 
-func (p *Proxy) Enabled() bool { return p != nil && p.URL != "" }
+func (p *Proxy) source() string {
+	if p == nil {
+		return ""
+	}
+	if p.URLFunc != nil {
+		return p.URLFunc()
+	}
+	return p.URL
+}
+
+func (p *Proxy) Enabled() bool { return p.source() != "" }
 
 func (p *Proxy) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/parcels", p.handle)
@@ -79,8 +93,9 @@ func (p *Proxy) handle(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "bbox terlalu besar atau di luar jangkauan — perbesar peta (zoom in)")
 		return
 	}
-	key := fmt.Sprintf("%.6f,%.6f,%.6f,%.6f", b[0], b[1], b[2], b[3])
-	body, err := p.fetch(r, key, b)
+	src := p.source()
+	key := fmt.Sprintf("%.6f,%.6f,%.6f,%.6f|%s", b[0], b[1], b[2], b[3], src)
+	body, err := p.fetch(r, key, src, b)
 	if err != nil {
 		slog.Warn("sumber persil", "err", err)
 		writeErr(w, http.StatusBadGateway, "sumber data persil sedang tidak bisa dijangkau")
@@ -91,7 +106,7 @@ func (p *Proxy) handle(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-func (p *Proxy) fetch(r *http.Request, key string, b [4]float64) ([]byte, error) {
+func (p *Proxy) fetch(r *http.Request, key, src string, b [4]float64) ([]byte, error) {
 	p.mu.Lock()
 	if e, ok := p.cache[key]; ok && time.Since(e.at) < p.TTL {
 		p.mu.Unlock()
@@ -100,7 +115,7 @@ func (p *Proxy) fetch(r *http.Request, key string, b [4]float64) ([]byte, error)
 	p.mu.Unlock()
 
 	f := func(v float64) string { return strconv.FormatFloat(v, 'f', 7, 64) }
-	url := strings.NewReplacer("{minx}", f(b[0]), "{miny}", f(b[1]), "{maxx}", f(b[2]), "{maxy}", f(b[3])).Replace(p.URL)
+	url := strings.NewReplacer("{minx}", f(b[0]), "{miny}", f(b[1]), "{maxx}", f(b[2]), "{maxy}", f(b[3])).Replace(src)
 	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err

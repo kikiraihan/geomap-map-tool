@@ -18,16 +18,20 @@ Terakhir diperbarui: 2026-12-06
 | M9 | Akun, paket Gratis/Akses Penuh, pembayaran DOKU | ✅ | `backend/internal/billing` — gratis 1 poligon/hari & luas < 100 m², Akses Penuh Harian/Mingguan/Bulanan via DOKU Checkout (pola pancar). Semua unduhan lewat server |
 | M10 | Disclaimer & magnet (snapping) ke batas persil / peta referensi | ✅ | Geoman snapping (vertex diprioritaskan, Alt untuk lepas), `internal/parcels` proxy GeoJSON per bbox |
 | M11 | CI/CD + panduan deploy tools.geomap.web.id | ✅ | `.github/workflows/{ci,deploy}.yml`, `scripts/deploy.sh` (backup, health check, rollback), `DEPLOY.md` |
+| M12 | Dashboard admin `/admin` (pola pancar) | ✅ | `internal/admin` + `internal/settings`, migrasi `002_admin.sql`; 11 halaman Vue (`views/admin/*`), peran support/finance/superadmin, log audit; `make admin` |
 
 ## Hasil verifikasi
 - `go test ./...` — geo, shapefile, kml, api: lulus
 - `npm test` — parser koordinat (desimal/DMS/UTM vs pyproj) & luas: 8/8 lulus
 - E2E: tidak ada error JS; zip berisi 5 file di root; DBF `NAMA`, `LUAS_M2` benar
 - Tampilan desktop & mobile (390px) dicek via screenshot
+- Dashboard admin: `TestAdminFlow` (PostgreSQL) — login, peran, pengaturan dinamis, beri/cabut akses, blokir, audit; E2E Playwright semua halaman `/admin`
 
 ## Belum / ide lanjutan
 - ⬜ Reset password lewat email & login Google (sementara: `make password`)
-- ⬜ Admin UI (order, pengguna); sementara lewat CLI `make grant` / `make plans` / `make psql`
+- ✅ Admin UI → dashboard `/admin` (M12)
+- ⬜ Ekspor CSV laporan order/pengguna dari dashboard
+- ⬜ 2FA (TOTP) untuk akun admin
 - ⬜ Isi `PARCEL_SOURCE_URL` dengan sumber persil yang sah dipakai
 - ⬜ Peringatan poligon saling tumpang tindih antar fitur
 - ⬜ Uji unggah nyata ke OSS RBA (butuh akun OSS)

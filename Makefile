@@ -1,7 +1,7 @@
 # GeoMap KKPR — perintah pengembangan & operasional VPS (tools.geomap.web.id)
 .PHONY: help install dev-backend dev-frontend build test test-integration run clean \
 	check-env up down restart logs ps psql backup restore deploy rollback health version \
-	grant password plans plan-price fmt-check ci
+	grant password plans plan-price admin fmt-check ci
 
 COMPOSE ?= docker compose
 BACKUP_DIR ?= backups
@@ -105,3 +105,7 @@ plans: ## Daftar paket & harga
 
 plan-price: ## Ubah harga: make plan-price CODE=daily PRICE=29000
 	$(COMPOSE) exec app geomap plan:price "$(CODE)" "$(PRICE)"
+
+ROLE ?= superadmin
+admin: ## Buat/reset akun dashboard /admin: make admin EMAIL=a@b.c PASSWORD=... [ROLE=superadmin|finance|support]
+	$(COMPOSE) exec app geomap admin:create "$(EMAIL)" "$(PASSWORD)" "$(ROLE)"
