@@ -31,7 +31,7 @@ function ok() {
         <li>Data ini disajikan semata-mata untuk bantuan visual dan bukan merupakan referensi legal.</li>
         <li>Data ini disajikan apa adanya dan kami tidak menjamin kelengkapan, keakuratan, dan kebenarannya.</li>
         <li v-if="email">Informasi lebih lanjut dapat melalui email <a :href="`mailto:${email}`">{{ email }}</a>.</li>
-        <li v-else>Informasi lebih lanjut dapat melalui <a href="https://geomap.web.id" target="_blank" rel="noopener">geomap.web.id</a>.</li>
+        <li v-else>Informasi lebih lanjut dapat melalui <a href="https://geomap.id" target="_blank" rel="noopener">geomap.id</a>.</li>
       </ol>
       <button class="btn btn--block mengerti" @click="ok">Mengerti</button>
     </div>

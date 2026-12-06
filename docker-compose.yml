@@ -1,7 +1,7 @@
-# GeoMap Tools — stack produksi di VPS yang sama dengan geomap.web.id (repo kikiraihan/geomap).
+# GeoMap Tools — stack produksi di VPS yang sama dengan geomap.id (repo kikiraihan/geomap).
 # Hanya SATU port dipublish ke host: app di 127.0.0.1:${APP_PORT} (default 8085).
-# geomap.web.id memakai 127.0.0.1:8080 (nginx) dan 127.0.0.1:5432 (pgsql) — jangan bentrok.
-# nginx HOST yang menghadap internet untuk tools.geomap.web.id (lihat DEPLOY.md).
+# geomap.id memakai 127.0.0.1:8080 (nginx) dan 127.0.0.1:5432 (pgsql) — jangan bentrok.
+# nginx HOST yang menghadap internet untuk tools.geomap.id (lihat DEPLOY.md).
 #
 # Nama project dikunci supaya nama volume (geomaptools_pgdata) tidak bergantung pada nama folder.
 name: geomaptools

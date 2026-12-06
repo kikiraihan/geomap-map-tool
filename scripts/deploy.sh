@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Deploy script GeoMap Tools (tools.geomap.web.id) yang dijalankan DI VPS (lewat `make deploy`,
+# Deploy script GeoMap Tools (tools.geomap.id) yang dijalankan DI VPS (lewat `make deploy`,
 # SSH manual, atau GitHub Actions). Diadaptasi dari kikiraihan/pancar. Alurnya:
 #
 #   1. pastikan .env ada, terisi aman, & repo bersih
@@ -75,7 +75,7 @@ APP_PORT="${APP_PORT:-8085}"
 # Tolak konfigurasi berbahaya sebelum menyentuh apa pun.
 case "$(env_get PUBLIC_URL)" in
 	https://*) ;;
-	*) die "PUBLIC_URL di .env harus https://... (mis. https://tools.geomap.web.id)." ;;
+	*) die "PUBLIC_URL di .env harus https://... (mis. https://tools.geomap.id)." ;;
 esac
 case "$(env_get DB_PASSWORD)" in
 	""|geomaptools|ganti-password-db) warn "DB_PASSWORD masih bawaan. Port db tidak dibuka ke internet, tapi sebaiknya diganti (openssl rand -hex 24)." ;;
@@ -199,7 +199,7 @@ if ! health_check; then
 fi
 
 # --- 6. Bersih-bersih ---------------------------------------------------------
-# Hanya image dangling MILIK project ini (VPS dipakai bersama geomap.web.id — jangan prune global).
+# Hanya image dangling MILIK project ini (VPS dipakai bersama geomap.id — jangan prune global).
 log "Hapus image dangling sisa build geomaptools ..."
 docker image prune -f --filter "label=com.docker.compose.project=geomaptools" >/dev/null || warn "docker image prune gagal (abaikan)."
 

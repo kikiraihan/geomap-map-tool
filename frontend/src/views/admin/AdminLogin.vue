@@ -32,7 +32,7 @@ async function submit() {
         <img src="/favicon.svg" alt="" width="34" height="34" />
         <div>
           <h2>GeoMap Admin</h2>
-          <p class="hint">Khusus pengelola tools.geomap.web.id</p>
+          <p class="hint">Khusus pengelola tools.geomap.id</p>
         </div>
       </div>
       <label class="label" for="ae">Email admin</label>
