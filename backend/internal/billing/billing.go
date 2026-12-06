@@ -1,7 +1,7 @@
 // Package billing: akun pengguna, sesi login, batas paket gratis (kuota unduhan & luas),
 // dan pembelian Akses Penuh lewat DOKU Checkout (pola sama dengan kikiraihan/pancar).
 //
-// Aturan paket (bisa diubah lewat .env):
+// Aturan paket (bawaan dari .env, bisa diubah di dashboard admin → Pengaturan):
 //   - Gratis      : FREE_DAILY_DOWNLOADS poligon berbeda per hari (WIB), luas total < FREE_MAX_AREA_M2.
 //   - Akses Penuh : unduh sepuasnya, luas tanpa batas, selama users.premium_until > now().
 //
@@ -25,6 +25,7 @@ import (
 	"github.com/kikiraihan/geomap-map-tool/backend/internal/clientip"
 	"github.com/kikiraihan/geomap-map-tool/backend/internal/config"
 	"github.com/kikiraihan/geomap-map-tool/backend/internal/payments/doku"
+	"github.com/kikiraihan/geomap-map-tool/backend/internal/settings"
 )
 
 // WIB: "per hari" dihitung menurut tanggal Waktu Indonesia Barat (tanpa DST).
@@ -35,6 +36,8 @@ type Service struct {
 	Cfg  config.Config
 	Doku *doku.Client
 	Now  func() time.Time
+	// Settings: batas paket gratis & saklar pembayaran (dashboard admin menimpa .env).
+	Settings *settings.Store
 
 	loginLimit *limiter
 }
@@ -45,11 +48,17 @@ func New(db *sql.DB, cfg config.Config) *Service {
 		Cfg:        cfg,
 		Doku:       doku.New(cfg.DokuClientID, cfg.DokuSecretKey, cfg.DokuBaseURL()),
 		Now:        time.Now,
+		Settings:   settings.New(db, cfg),
 		loginLimit: newLimiter(10, 10*time.Minute),
 	}
 }
 
 func (s *Service) now() time.Time { return s.Now() }
+
+// PaymentsEnabled: DOKU terkonfigurasi DAN tidak sedang ditutup admin.
+func (s *Service) PaymentsEnabled() bool {
+	return s.Doku.Configured() && s.Settings.Get().PaymentsEnabled
+}
 
 // Routes mendaftarkan endpoint akun & pembayaran.
 func (s *Service) Routes(mux *http.ServeMux) {
@@ -153,12 +162,13 @@ func (s *Service) listPlans(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	writeJSON(w, 200, map[string]any{"data": ps, "payments_enabled": s.Doku.Configured(), "free": s.freeLimits()})
+	writeJSON(w, 200, map[string]any{"data": ps, "payments_enabled": s.PaymentsEnabled(), "free": s.freeLimits()})
 	return nil
 }
 
 func (s *Service) freeLimits() map[string]any {
-	return map[string]any{"daily_downloads": s.Cfg.FreeDailyDownloads, "max_area_m2": s.Cfg.FreeMaxAreaM2}
+	v := s.Settings.Get()
+	return map[string]any{"daily_downloads": v.FreeDailyDownloads, "max_area_m2": v.FreeMaxAreaM2}
 }
 
 func (s *Service) today() time.Time {
@@ -168,7 +178,7 @@ func (s *Service) today() time.Time {
 
 func (s *Service) me(w http.ResponseWriter, r *http.Request) error {
 	u := UserFrom(r.Context())
-	out := map[string]any{"user": nil, "free": s.freeLimits(), "payments_enabled": s.Doku.Configured()}
+	out := map[string]any{"user": nil, "free": s.freeLimits(), "payments_enabled": s.PaymentsEnabled()}
 	if u == nil {
 		out["plan"] = map[string]any{"premium": false}
 		writeJSON(w, 200, out)
@@ -188,7 +198,7 @@ func (s *Service) me(w http.ResponseWriter, r *http.Request) error {
 		plan["premium_until"] = until.Time
 	}
 	out["plan"] = plan
-	out["usage"] = map[string]any{"downloads_today": used, "downloads_left": max(s.Cfg.FreeDailyDownloads-used, 0)}
+	out["usage"] = map[string]any{"downloads_today": used, "downloads_left": max(s.Settings.Get().FreeDailyDownloads-used, 0)}
 	writeJSON(w, 200, out)
 	return nil
 }
@@ -241,7 +251,8 @@ func (s *Service) upgrade(code, msg string, extra map[string]any) error {
 }
 
 func (s *Service) checkFree(ctx context.Context, tx *sql.Tx, userID int64, ip string, day time.Time, d api.DownloadInfo) error {
-	maxArea := s.Cfg.FreeMaxAreaM2
+	lim := s.Settings.Get()
+	maxArea := lim.FreeMaxAreaM2
 	if d.AreaM2 >= maxArea {
 		return s.upgrade("area_limit",
 			"Luas polygon Anda melebihi batas paket Gratis (maksimal luas < "+fmtNum(maxArea)+" m²). Buka AKSES PENUH untuk download polygon tanpa batas luas.",
@@ -256,7 +267,7 @@ func (s *Service) checkFree(ctx context.Context, tx *sql.Tx, userID int64, ip st
 	if again {
 		return nil
 	}
-	limit := s.Cfg.FreeDailyDownloads
+	limit := lim.FreeDailyDownloads
 	var used int
 	if err := tx.QueryRowContext(ctx, `SELECT count(DISTINCT geom_hash) FROM downloads WHERE user_id=$1 AND day=$2 AND NOT premium`,
 		userID, day).Scan(&used); err != nil {
@@ -267,13 +278,13 @@ func (s *Service) checkFree(ctx context.Context, tx *sql.Tx, userID int64, ip st
 		return s.upgrade("daily_quota", msg, map[string]any{"downloads_today": used, "limit": limit})
 	}
 	// Batas per IP: mencegah satu perangkat membuat banyak akun gratis.
-	if ip != "" && s.Cfg.FreeDailyDownloadsPerIP > 0 {
+	if ip != "" && lim.FreeDailyDownloadsPerIP > 0 {
 		var ipUsed int
 		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM (SELECT DISTINCT user_id, geom_hash FROM downloads
 			WHERE ip=$1 AND day=$2 AND NOT premium) t`, ip, day).Scan(&ipUsed); err != nil {
 			return err
 		}
-		if ipUsed >= s.Cfg.FreeDailyDownloadsPerIP {
+		if ipUsed >= lim.FreeDailyDownloadsPerIP {
 			return s.upgrade("daily_quota_ip", msg, map[string]any{"limit": limit})
 		}
 	}

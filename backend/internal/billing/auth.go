@@ -55,7 +55,7 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 		if err == nil && c.Value != "" && len(c.Value) < 100 {
 			var u User
 			err := s.DB.QueryRowContext(r.Context(), `SELECT u.id, u.email, u.name FROM sessions s JOIN users u ON u.id=s.user_id
-				WHERE s.token_hash=$1 AND s.expires_at > now()`, hashToken(c.Value)).Scan(&u.ID, &u.Email, &u.Name)
+				WHERE s.token_hash=$1 AND s.expires_at > now() AND u.disabled_at IS NULL`, hashToken(c.Value)).Scan(&u.ID, &u.Email, &u.Name)
 			if err == nil {
 				r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, &u))
 			}
@@ -152,8 +152,9 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) error {
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	var u User
 	var hash string
-	err := s.DB.QueryRowContext(r.Context(), `SELECT id, email, name, password_hash FROM users WHERE lower(email)=$1`, email).
-		Scan(&u.ID, &u.Email, &u.Name, &hash)
+	var disabled sql.NullTime
+	err := s.DB.QueryRowContext(r.Context(), `SELECT id, email, name, password_hash, disabled_at FROM users WHERE lower(email)=$1`, email).
+		Scan(&u.ID, &u.Email, &u.Name, &hash, &disabled)
 	if errors.Is(err, sql.ErrNoRows) {
 		bcrypt.CompareHashAndPassword(dummyHash, []byte(req.Password)) // waktu respons seragam (email tidak bisa ditebak)
 		return errf(401, "invalid_credentials", "Email atau password salah.")
@@ -163,6 +164,9 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) error {
 	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)) != nil {
 		return errf(401, "invalid_credentials", "Email atau password salah.")
+	}
+	if disabled.Valid { // diblokir admin
+		return errf(403, "account_disabled", "Akun ini dinonaktifkan. Hubungi admin GeoMap.")
 	}
 	if err := s.startSession(w, r, u.ID); err != nil {
 		return err
@@ -178,6 +182,22 @@ func (s *Service) logout(w http.ResponseWriter, r *http.Request) error {
 		SameSite: http.SameSiteLaxMode, MaxAge: -1})
 	writeJSON(w, 200, map[string]any{"ok": true})
 	return nil
+}
+
+// SetUserPassword: ganti password berdasarkan id (dashboard admin); semua sesi dihapus.
+func SetUserPassword(ctx context.Context, db *sql.DB, userID int64, password string) error {
+	if len(password) < 8 || len(password) > 72 {
+		return errors.New("password minimal 8 karakter (maks 72)")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE users SET password_hash=$2 WHERE id=$1`, userID, string(hash)); err != nil {
+		return err
+	}
+	_, err = db.ExecContext(ctx, `DELETE FROM sessions WHERE user_id=$1`, userID)
+	return err
 }
 
 // SetPassword dipakai CLI admin (`geomap user:password`) — belum ada reset lewat email.

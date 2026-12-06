@@ -8,6 +8,8 @@
 //	geomap user:password EMAIL PASSWORD      ganti password pengguna (belum ada reset via email)
 //	geomap plan:list                         daftar paket
 //	geomap plan:price KODE HARGA             ubah harga paket (daily | weekly | monthly)
+//	geomap admin:create EMAIL PASSWORD [peran]  buat/perbarui akun dashboard admin (/admin)
+//	                                         peran: superadmin (default) | finance | support
 package main
 
 import (
@@ -25,11 +27,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/kikiraihan/geomap-map-tool/backend/internal/admin"
 	"github.com/kikiraihan/geomap-map-tool/backend/internal/api"
 	"github.com/kikiraihan/geomap-map-tool/backend/internal/billing"
 	"github.com/kikiraihan/geomap-map-tool/backend/internal/config"
 	"github.com/kikiraihan/geomap-map-tool/backend/internal/db"
 	"github.com/kikiraihan/geomap-map-tool/backend/internal/parcels"
+	"github.com/kikiraihan/geomap-map-tool/backend/internal/settings"
 )
 
 func main() {
@@ -64,6 +68,9 @@ func main() {
 	server := &api.Server{StaticDir: *static}
 	pp := parcels.New(cfg.ParcelSourceURL)
 	var bill *billing.Service
+	var adm *admin.Service
+	// Pengaturan dinamis: tanpa database hanya nilai .env.
+	st := settings.New(nil, cfg)
 	if cfg.DatabaseURL != "" {
 		conn, err := db.Open(ctx, cfg.DatabaseURL)
 		if err != nil {
@@ -74,6 +81,11 @@ func main() {
 			log.Fatal(err)
 		}
 		bill = billing.New(conn, cfg)
+		st = bill.Settings
+		if err := st.Reload(ctx); err != nil {
+			log.Fatal(err)
+		}
+		adm = admin.New(conn, cfg, bill)
 		server.Gate = bill
 		server.Middleware = bill.Middleware
 		server.Ready = conn.PingContext
@@ -84,20 +96,28 @@ func main() {
 	} else {
 		log.Printf("peringatan: DATABASE_URL kosong — mode pengembangan TANPA akun & batas paket gratis")
 	}
+	// URL sumber persil bisa diganti dari dashboard admin → Pengaturan.
+	pp.URLFunc = func() string { return st.Get().ParcelSourceURL }
 	server.Routes = func(mux *http.ServeMux) {
 		mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, _ *http.Request) {
+			v := st.Get()
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"accounts": bill != nil,
-				"free":     map[string]any{"daily_downloads": cfg.FreeDailyDownloads, "max_area_m2": cfg.FreeMaxAreaM2},
-				"parcels": map[string]any{"enabled": pp.Enabled(), "name": cfg.ParcelSourceName, "link": cfg.ParcelSourceLink,
-					"min_zoom": cfg.ParcelMinZoom, "tile_deg": parcels.MaxSpanDeg},
-				"contact_email": cfg.ContactEmail,
+				"free":     map[string]any{"daily_downloads": v.FreeDailyDownloads, "max_area_m2": v.FreeMaxAreaM2},
+				"parcels": map[string]any{"enabled": pp.Enabled(), "name": v.ParcelSourceName, "link": v.ParcelSourceLink,
+					"min_zoom": v.ParcelMinZoom, "tile_deg": parcels.MaxSpanDeg},
+				"contact_email": v.ContactEmail,
+				"announcement":  v.Announcement,
 			})
 		})
 		pp.Routes(mux)
 		if bill != nil {
 			bill.Routes(mux)
+		}
+		if adm != nil {
+			adm.Routes(mux)
 		}
 	}
 
@@ -179,6 +199,23 @@ func runCommand(cfg config.Config, cmd string, args []string) error {
 			return fmt.Errorf("paket %q tidak ada", args[0])
 		}
 		return listPlans(ctx, conn)
+	case "admin:create":
+		if len(args) < 2 || len(args) > 3 {
+			return fmt.Errorf("pemakaian: admin:create EMAIL PASSWORD [superadmin|finance|support]")
+		}
+		role := "superadmin"
+		if len(args) == 3 {
+			role = args[2]
+		}
+		created, err := admin.CreateAdmin(ctx, conn, args[0], args[1], role)
+		if err != nil {
+			return err
+		}
+		if created {
+			fmt.Printf("admin %s (%s) dibuat — masuk di %s/admin\n", args[0], role, cfg.PublicURL)
+		} else {
+			fmt.Printf("admin %s diperbarui (password & peran %s, akun aktif, sesi lama dihapus)\n", args[0], role)
+		}
 	default:
 		return fmt.Errorf("perintah tidak dikenal: %s", cmd)
 	}
