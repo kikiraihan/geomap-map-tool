@@ -100,3 +100,55 @@ func TestSafeName(t *testing.T) {
 		}
 	}
 }
+
+func TestExportFormats(t *testing.T) {
+	for _, c := range []struct{ format, ctype, ext, want string }{
+		{"kml", "application/vnd.google-earth.kml+xml", ".kml", "<Placemark><name>Toko Maju Jaya</name>"},
+		{"geojson", "application/geo+json", ".geojson", `"FeatureCollection"`},
+		{"csv", "text/csv; charset=utf-8", "_koordinat.csv", "Toko Maju Jaya;1;-6.17500000;106.82700000"},
+	} {
+		w := httptest.NewRecorder()
+		srv().ServeHTTP(w, httptest.NewRequest("POST", "/api/export?format="+c.format, strings.NewReader(fc)))
+		if w.Code != 200 || w.Header().Get("Content-Type") != c.ctype {
+			t.Fatalf("%s: code %d ctype %s", c.format, w.Code, w.Header().Get("Content-Type"))
+		}
+		if !strings.Contains(w.Header().Get("Content-Disposition"), "toko_maju_jaya"+c.ext) || !strings.Contains(w.Body.String(), c.want) {
+			t.Fatalf("%s: %s\n%s", c.format, w.Header().Get("Content-Disposition"), w.Body)
+		}
+	}
+	w := httptest.NewRecorder()
+	srv().ServeHTTP(w, httptest.NewRequest("POST", "/api/export?format=dxf", strings.NewReader(fc)))
+	if w.Code != 400 {
+		t.Fatalf("format tidak dikenal harus 400, dapat %d", w.Code)
+	}
+}
+
+type denyGate struct{}
+
+func (denyGate) Consume(*http.Request, DownloadInfo) (func(), error) {
+	return nil, &GateError{Status: 402, Code: "upgrade_required", Message: "perlu akses penuh", Extra: map[string]any{"reason": "area_limit"}}
+}
+
+func TestGateBlocksConvertAndExport(t *testing.T) {
+	h := (&Server{Gate: denyGate{}}).Handler()
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("POST", "/api/export/shp", strings.NewReader(fc)))
+	if w.Code != 402 || !strings.Contains(w.Body.String(), `"reason":"area_limit"`) {
+		t.Fatalf("gate export: %d %s", w.Code, w.Body)
+	}
+	var b bytes.Buffer
+	mw := multipart.NewWriter(&b)
+	part, _ := mw.CreateFormFile("file", "lokasi.geojson")
+	part.Write([]byte(fc))
+	mw.Close()
+	req := httptest.NewRequest("POST", "/api/convert", &b)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != 402 {
+		t.Fatalf("gate convert: %d %s", w.Code, w.Body)
+	}
+	if GeometryHash(nil) == "" {
+		t.Fatal("hash kosong")
+	}
+}

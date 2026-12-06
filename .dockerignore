@@ -3,3 +3,7 @@ frontend/dist
 backend/bin
 .git
 _todo
+.env
+backups
+.deploy-previous
+.github

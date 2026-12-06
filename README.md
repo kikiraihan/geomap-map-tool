@@ -7,6 +7,26 @@ Website tool gratis untuk membuat **Shapefile Polygon** posisi lokasi usaha yang
 - Output **.zip** berisi `.shp .shx .dbf .prj .cpg` langsung di root zip.
 - Validasi: ring tertutup, minimal 3 titik, tanpa self-intersection/spike, luas > 0, koordinat valid, peringatan di luar Indonesia / lebih dari 1 poligon.
 - Luas dihitung pada **elipsoid WGS 84** (identik di frontend & backend, selisih < 0,05 m² dibanding pyproj).
+- Produksi: **https://tools.geomap.web.id** (VPS yang sama dengan geomap.web.id) — lihat [`DEPLOY.md`](DEPLOY.md).
+
+## Paket & pembayaran
+
+| Paket | Ketentuan |
+|---|---|
+| **Gratis** (perlu akun) | 1x download per hari (WIB), luas total poligon **< 100 m²**. Poligon yang sama boleh diunduh ulang dalam format lain di hari yang sama. |
+| **Akses Penuh** | Download sepuasnya, luas tanpa batas. Harian Rp 29.000 (24 jam) · Mingguan Rp 99.000 (7 hari) · Bulanan Rp 249.000 (28 hari). Bayar lewat **DOKU Checkout** (QRIS, VA bank, e-wallet, minimarket), tidak diperpanjang otomatis. |
+
+Semua unduhan (SHP, KML, GeoJSON, CSV, dan Konverter) dibuat di server dan diperiksa batas paketnya
+(`backend/internal/billing`). Batas gratis diatur di `.env` (`FREE_DAILY_DOWNLOADS`, `FREE_MAX_AREA_M2`),
+harga di tabel `plans` (`make plan-price`). Pola pembayaran sama dengan `kikiraihan/pancar`.
+
+## Magnet (snapping) & disclaimer
+
+Saat menggambar/mengedit, titik **menempel otomatis** ke sudut (diprioritaskan) atau garis batas persil
+dan peta referensi — seperti magnet. Tahan **Alt** atau geser kursor menjauh (> 18 px) untuk melepas.
+Sumber magnet: poligon sendiri, file **peta referensi** yang diimpor pengguna, dan lapisan **batas persil**
+dari server (`PARCEL_SOURCE_URL`, GeoJSON per bbox). Disclaimer batas persil tampil saat pertama membuka
+Digitasi (tombol ⓘ di peta untuk membuka lagi).
 
 ## Fitur
 
@@ -15,6 +35,8 @@ Website tool gratis untuk membuat **Shapefile Polygon** posisi lokasi usaha yang
 | `/digitasi` | Cari lokasi (Nominatim/koordinat/GPS), gambar poligon/persegi, edit/drag/rotate/potong (lubang), input koordinat (desimal, DMS, UTM 46–54, paste Excel), tabel koordinat yang bisa diedit, atribut nama/keterangan, validasi, unduh SHP/KML/GeoJSON/CSV. Pekerjaan tersimpan otomatis di browser (localStorage). |
 | `/konverter` | KML / KMZ / GeoJSON / SHP zip → Shapefile .zip, dengan pratinjau & validasi. |
 | `/panduan` | Spesifikasi file, langkah unggah di OSS RBA, FAQ. |
+| `/akun` | Status paket, riwayat pembayaran (tujuan kembali dari DOKU). |
+| `/syarat-ketentuan`, `/kebijakan-privasi` | Halaman legal ringkas (tinjau sebelum produksi). |
 
 Peta dasar (semua gratis): **Esri World Imagery** (satelit, default), OpenStreetMap, Carto, OpenTopoMap,
 plus overlay label Esri. Google Satelit dapat diaktifkan dengan `VITE_ENABLE_GOOGLE_TILES=1`, namun akses tile Google
@@ -23,13 +45,17 @@ tanpa Map Tiles API melanggar ToS Google — tidak direkomendasikan.
 ## Struktur
 
 ```
-backend/                 Go 1.24, hanya stdlib
+backend/                 Go 1.24 (stdlib + pgx + x/crypto/bcrypt)
   cmd/server             entrypoint (flag -addr, -static; env PORT, STATIC_DIR)
   internal/geo           proyeksi 4326↔3857, luas elipsoid, validasi & normalisasi
   internal/shapefile     writer & reader SHP/SHX/DBF/PRJ/CPG
   internal/kml           parser KML/KMZ
   internal/geojson       codec GeoJSON
   internal/api           HTTP handler + penyajian SPA
+  internal/billing       akun, sesi, kuota paket gratis, order DOKU
+  internal/payments/doku klien DOKU Checkout (dari pancar)
+  internal/parcels       proxy lapisan batas persil (magnet)
+  internal/db            koneksi PostgreSQL + migrasi SQL ter-embed
 frontend/                Vue 3 + Vite + Leaflet + Leaflet-Geoman
 _todo/initial            rencana (PLAN.md) & tracker implementasi (TRACKER.md)
 ```
@@ -40,7 +66,13 @@ _todo/initial            rencana (PLAN.md) & tracker implementasi (TRACKER.md)
 |---|---|---|
 | GET | `/api/health` | health check |
 | POST | `/api/validate` | body GeoJSON → laporan validasi + luas |
-| POST | `/api/export/shp?crs=3857\|4326&name=` | body GeoJSON → `.zip` (422 + laporan bila tidak valid) |
+| POST | `/api/export/shp?crs=3857\|4326&name=` | body GeoJSON → `.zip` (422 + laporan bila tidak valid; 401/402 batas paket) |
+| POST | `/api/export?format=shp\|kml\|geojson\|csv&crs=&name=` | body GeoJSON → file (batas paket sama) |
+| GET | `/api/config`, `/api/me`, `/api/plans` | konfigurasi publik, status akun & kuota, daftar paket |
+| POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | akun (cookie sesi HttpOnly) |
+| GET/POST | `/api/orders`, `/api/orders/{id}/refresh` | beli Akses Penuh (DOKU), cek status |
+| POST | `/api/payments/doku/notify` | notifikasi DOKU (signature diverifikasi) |
+| GET | `/api/parcels?bbox=` | batas persil (GeoJSON) untuk magnet |
 | POST | `/api/import` | multipart `file` (.kml/.kmz/.geojson/.json/.zip) → GeoJSON + laporan |
 | POST | `/api/convert?crs=&name=` | multipart `file` → `.zip` shapefile |
 
@@ -48,7 +80,8 @@ Atribut DBF: `ID`, `NAMA` (C100), `KET` (C254), `LUAS_M2` (N19,2), `LUAS_HA` (N1
 
 ## Menjalankan
 
-Prasyarat: Go ≥ 1.22, Node ≥ 20.
+Prasyarat: Go ≥ 1.24, Node ≥ 20, PostgreSQL (opsional saat pengembangan: tanpa `DATABASE_URL`
+server berjalan tanpa akun & tanpa batas paket).
 
 ```bash
 make install
@@ -72,16 +105,23 @@ Produksi (satu binary menyajikan API + frontend di :8080):
 make run
 ```
 
-Docker:
+Docker (app + PostgreSQL, sama dengan produksi):
 
 ```bash
-docker build -t geomap-kkpr . && docker run -p 8080:8080 geomap-kkpr
+cp .env.example .env   # isi DB_PASSWORD, PUBLIC_URL=http://localhost:8085, APP_ENV=development
+make up
 ```
 
 Tes:
 
 ```bash
 make test
+```
+
+Tes integrasi PostgreSQL (kuota gratis, pembayaran DOKU palsu, unduhan bersamaan):
+
+```bash
+make test-integration TEST_DB=postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
 ```
 
 ## Catatan

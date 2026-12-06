@@ -2,7 +2,7 @@
 
 Legenda: ✅ selesai · 🚧 berjalan · ⬜ belum
 
-Terakhir diperbarui: 2026-12-05
+Terakhir diperbarui: 2026-12-06
 
 | # | Milestone | Status | Catatan |
 |---|---|---|---|
@@ -15,6 +15,9 @@ Terakhir diperbarui: 2026-12-05
 | M6 | Input koordinat manual, atribut, info luas | ✅ | Desimal/DMS/UTM/paste Excel/CSV, tabel koordinat editable, luas-keliling-jumlah titik |
 | M7 | Validasi, export, import, konverter, panduan | ✅ | SHP (3857/4326), KML, GeoJSON, CSV; halaman Konverter & Panduan; simpan otomatis localStorage |
 | M8 | Makefile, Dockerfile, README, uji E2E | ✅* | E2E Playwright lulus (input koordinat → gambar → validasi → unduh → konverter), zip diverifikasi pyshp. *Dockerfile belum diuji (tidak ada Docker daemon di environment ini) |
+| M9 | Akun, paket Gratis/Akses Penuh, pembayaran DOKU | ✅ | `backend/internal/billing` — gratis 1 poligon/hari & luas < 100 m², Akses Penuh Harian/Mingguan/Bulanan via DOKU Checkout (pola pancar). Semua unduhan lewat server |
+| M10 | Disclaimer & magnet (snapping) ke batas persil / peta referensi | ✅ | Geoman snapping (vertex diprioritaskan, Alt untuk lepas), `internal/parcels` proxy GeoJSON per bbox |
+| M11 | CI/CD + panduan deploy tools.geomap.web.id | ✅ | `.github/workflows/{ci,deploy}.yml`, `scripts/deploy.sh` (backup, health check, rollback), `DEPLOY.md` |
 
 ## Hasil verifikasi
 - `go test ./...` — geo, shapefile, kml, api: lulus
@@ -23,6 +26,9 @@ Terakhir diperbarui: 2026-12-05
 - Tampilan desktop & mobile (390px) dicek via screenshot
 
 ## Belum / ide lanjutan
+- ⬜ Reset password lewat email & login Google (sementara: `make password`)
+- ⬜ Admin UI (order, pengguna); sementara lewat CLI `make grant` / `make plans` / `make psql`
+- ⬜ Isi `PARCEL_SOURCE_URL` dengan sumber persil yang sah dipakai
 - ⬜ Peringatan poligon saling tumpang tindih antar fitur
 - ⬜ Uji unggah nyata ke OSS RBA (butuh akun OSS)
 - ⬜ Overlay batas administrasi / RTRW (butuh sumber data resmi)
