@@ -1,0 +1,24 @@
+{
+  "name": "geomap-polygon-tool",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test src/lib/*.test.js"
+  },
+  "dependencies": {
+    "@geoman-io/leaflet-geoman-free": "^2.20.8",
+    "@turf/kinks": "^7.5.1",
+    "@turf/length": "^7.5.1",
+    "leaflet": "^1.9.4",
+    "vue": "^3.5.47",
+    "vue-router": "^4.6.5"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.4",
+    "vite": "^6.4.6"
+  }
+}
