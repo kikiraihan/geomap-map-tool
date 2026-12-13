@@ -31,6 +31,12 @@ export function createBasemaps() {
     }),
   }
   if (import.meta.env.VITE_ENABLE_GOOGLE_TILES === '1') {
+    base['Jalan (Google)'] = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+      ...common,
+      maxNativeZoom: 20,
+      subdomains: '0123',
+      attribution: '&copy; Google',
+    })
     base['Satelit (Google)'] = L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
       ...common,
       maxNativeZoom: 20,

@@ -8,7 +8,11 @@ name: geomaptools
 
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        # Build-time (Vite): ubah di .env lalu `make deploy` / `docker compose up -d --build`.
+        VITE_ENABLE_GOOGLE_TILES: ${VITE_ENABLE_GOOGLE_TILES:-0}
     container_name: geomaptools-app
     restart: unless-stopped
     env_file: .env
