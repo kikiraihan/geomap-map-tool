@@ -1,4 +1,5 @@
 // Daftar peta dasar gratis. Google hanya diaktifkan bila VITE_ENABLE_GOOGLE_TILES=1
+// (sekarang aktif bawaan; set VITE_ENABLE_GOOGLE_TILES=0 untuk mematikan)
 // (akses tile Google tanpa API key/Map Tiles API tidak sesuai ToS Google — gunakan dengan risiko sendiri).
 import L from 'leaflet'
 
@@ -30,20 +31,21 @@ export function createBasemaps() {
       attribution: '&copy; OpenStreetMap, SRTM | &copy; OpenTopoMap (CC-BY-SA)',
     }),
   }
-  if (import.meta.env.VITE_ENABLE_GOOGLE_TILES === '1') {
-    base['Jalan (Google)'] = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+  if (import.meta.env.VITE_ENABLE_GOOGLE_TILES !== '0') {
+    // lyrs=m = peta jalan Google lengkap dengan nama jalan & titik tempat (POI); hl=id = label Bahasa Indonesia
+    base['Google Maps'] = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=id&x={x}&y={y}&z={z}', {
       ...common,
       maxNativeZoom: 20,
       subdomains: '0123',
       attribution: '&copy; Google',
     })
-    base['Satelit (Google)'] = L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+    base['Satelit (Google)'] = L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&hl=id&x={x}&y={y}&z={z}', {
       ...common,
       maxNativeZoom: 20,
       subdomains: '0123',
       attribution: '&copy; Google',
     })
-    base['Hybrid (Google)'] = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+    base['Hybrid (Google)'] = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=id&x={x}&y={y}&z={z}', {
       ...common,
       maxNativeZoom: 20,
       subdomains: '0123',

@@ -8,8 +8,8 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 # Variabel VITE_* dibaca saat BUILD (bukan runtime), jadi harus dioper sebagai build arg.
-# Diisi dari .env root lewat docker-compose (build.args). Default 0 = basemap Google mati.
-ARG VITE_ENABLE_GOOGLE_TILES=0
+# Diisi dari .env root lewat docker-compose (build.args). Default 1 = basemap Google aktif (0 = mati).
+ARG VITE_ENABLE_GOOGLE_TILES=1
 ENV VITE_ENABLE_GOOGLE_TILES=$VITE_ENABLE_GOOGLE_TILES
 RUN npm run build
 

@@ -60,7 +60,7 @@ Digitasi (tombol ⓘ di peta untuk membuka lagi).
 | `/syarat-ketentuan`, `/kebijakan-privasi` | Halaman legal ringkas (tinjau sebelum produksi). |
 
 Peta dasar (semua gratis): **Esri World Imagery** (satelit, default), OpenStreetMap, Carto, OpenTopoMap,
-plus overlay label Esri. Google (Jalan/Satelit/Hybrid) dapat diaktifkan dengan `VITE_ENABLE_GOOGLE_TILES=1` di `.env` root lalu rebuild image, namun akses tile Google
+plus overlay label Esri. Google (Google Maps/Satelit/Hybrid) aktif bawaan; matikan dengan `VITE_ENABLE_GOOGLE_TILES=0` di `.env` root lalu rebuild image, namun akses tile Google
 tanpa Map Tiles API melanggar ToS Google — tidak direkomendasikan.
 
 ## Struktur
