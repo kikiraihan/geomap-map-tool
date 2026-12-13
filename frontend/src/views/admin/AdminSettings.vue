@@ -32,6 +32,13 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Lapisan Peta Tematik',
+    fields: [
+      ['pola_ruang_url', 'URL Pola Ruang', 'text', 'Tile XYZ berisi {z},{x},{y} atau URL WMS berisi layers=…. Kosong = tidak tampil. Pastikan Anda berhak memakai data tersebut.'],
+      ['peta_pertanahan_url', 'URL Peta Dasar Pertanahan', 'text', 'Format sama dengan Pola Ruang. Muncul sebagai overlay di kontrol layer peta.'],
+    ],
+  },
+  {
     title: 'Situs',
     fields: [
       ['announcement', 'Pengumuman (banner atas situs)', 'textarea', 'Kosong = tidak tampil. Maks 300 karakter, mis. info maintenance / promo.'],

@@ -108,6 +108,7 @@ func main() {
 				"free":     map[string]any{"daily_downloads": v.FreeDailyDownloads, "max_area_m2": v.FreeMaxAreaM2},
 				"parcels": map[string]any{"enabled": pp.Enabled(), "name": v.ParcelSourceName, "link": v.ParcelSourceLink,
 					"min_zoom": v.ParcelMinZoom, "tile_deg": parcels.MaxSpanDeg},
+				"layers":        map[string]any{"pola_ruang": v.PolaRuangURL, "peta_pertanahan": v.PetaPertanahanURL},
 				"contact_email": v.ContactEmail,
 				"announcement":  v.Announcement,
 			})

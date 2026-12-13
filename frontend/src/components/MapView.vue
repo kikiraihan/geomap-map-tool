@@ -6,7 +6,7 @@ import 'leaflet/dist/leaflet.css'
 import '@geoman-io/leaflet-geoman-free'
 import '@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css'
 import { store, addFeature, updateGeometry, removeFeature } from '../lib/store.js'
-import { createBasemaps } from '../lib/basemaps.js'
+import { createBasemaps, createConfigOverlays } from '../lib/basemaps.js'
 import { toDMS } from '../lib/coords.js'
 import { outerRingLatLng } from '../lib/geo.js'
 import { reference, tilesFor } from '../lib/reference.js'
@@ -251,6 +251,13 @@ function setupParcelControl() {
   syncParcelLayer()
 }
 
+// Pola Ruang / Peta Dasar Pertanahan: URL diatur admin, datang lewat /api/config (async).
+function setupConfigLayers() {
+  if (!layerCtl || !account.config || setupConfigLayers.done) return
+  setupConfigLayers.done = true
+  for (const [name, layer] of Object.entries(createConfigOverlays(account.config.layers))) layerCtl.addOverlay(layer, name)
+}
+
 function toggleParcels() {
   reference.parcels = !reference.parcels
   if (reference.parcels) showDisclaimerOnce()
@@ -302,6 +309,7 @@ onMounted(() => {
   map.on('overlayadd', (e) => e.layer === parcelGroup && !reference.parcels && toggleParcels())
   map.on('overlayremove', (e) => e.layer === parcelGroup && reference.parcels && toggleParcels())
   setupParcelControl()
+  setupConfigLayers()
 
   map.on('pm:create', (e) => {
     const geometry = e.layer.toGeoJSON(false).geometry
@@ -341,6 +349,7 @@ watch(() => reference.magnet, applyMagnet)
 watch(() => reference.rev, drawImportedReference)
 watch(() => reference.parcels, syncParcelLayer)
 watch(() => account.config, setupParcelControl)
+watch(() => account.config, setupConfigLayers)
 // nama berubah -> label ikut (tooltip dinamis) ; geometri berubah dari tabel -> rev naik
 </script>
 
