@@ -60,7 +60,9 @@ Digitasi (tombol ⓘ di peta untuk membuka lagi).
 | `/syarat-ketentuan`, `/kebijakan-privasi` | Halaman legal ringkas (tinjau sebelum produksi). |
 
 Peta dasar (semua gratis): **Esri World Imagery** (satelit, default), OpenStreetMap, Carto, OpenTopoMap,
-plus overlay label Esri. Google (Google Maps/Satelit/Hybrid) aktif bawaan; matikan dengan `VITE_ENABLE_GOOGLE_TILES=0` di `.env` root lalu rebuild image, namun akses tile Google
+**Rupabumi Indonesia** (BIG), **OpenFreeMap** (vektor, maplibre-gl dimuat saat dipilih),
+plus overlay label Esri. Overlay tematik **Pola Ruang** & **Peta Dasar Pertanahan** muncul bila URL-nya
+diisi (`POLA_RUANG_URL` / `PETA_PERTANAHAN_URL` atau dashboard admin → Pengaturan; tile XYZ atau WMS). Google (Satellite/Street/Terrain/Hybrid) aktif bawaan; matikan dengan `VITE_ENABLE_GOOGLE_TILES=0` di `.env` root lalu rebuild image, namun akses tile Google
 tanpa Map Tiles API melanggar ToS Google — tidak direkomendasikan.
 
 ## Struktur

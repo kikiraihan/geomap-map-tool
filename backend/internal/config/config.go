@@ -37,6 +37,11 @@ type Config struct {
 	ParcelSourceLink string
 	ParcelMinZoom    int
 
+	// Lapisan tematik di peta (URL tile XYZ berisi {z}{x}{y}, atau URL WMS berisi layers=…).
+	// Kosong = lapisan tidak ditampilkan. Bisa ditimpa dari dashboard admin.
+	PolaRuangURL      string
+	PetaPertanahanURL string
+
 	ContactEmail string
 }
 
@@ -100,6 +105,8 @@ func Load() Config {
 		ParcelSourceName:        env("PARCEL_SOURCE_NAME", "Batas persil"),
 		ParcelSourceLink:        env("PARCEL_SOURCE_LINK", "https://bhumi.atrbpn.go.id"),
 		ParcelMinZoom:           envInt("PARCEL_MIN_ZOOM", 17),
+		PolaRuangURL:            env("POLA_RUANG_URL", ""),
+		PetaPertanahanURL:       env("PETA_PERTANAHAN_URL", ""),
 		ContactEmail:            env("CONTACT_EMAIL", ""),
 	}
 	return c

@@ -28,6 +28,8 @@ type Values struct {
 	ParcelSourceName        string  `json:"parcel_source_name"`
 	ParcelSourceLink        string  `json:"parcel_source_link"`
 	ParcelMinZoom           int     `json:"parcel_min_zoom"`
+	PolaRuangURL            string  `json:"pola_ruang_url"`      // tile XYZ / WMS lapisan Pola Ruang
+	PetaPertanahanURL       string  `json:"peta_pertanahan_url"` // tile XYZ / WMS Peta Dasar Pertanahan
 	ContactEmail            string  `json:"contact_email"`
 	Announcement            string  `json:"announcement"` // banner di atas situs (kosong = tidak tampil)
 }
@@ -36,6 +38,7 @@ type Values struct {
 var Keys = []string{
 	"free_daily_downloads", "free_daily_downloads_per_ip", "free_max_area_m2", "payments_enabled",
 	"parcel_source_url", "parcel_source_name", "parcel_source_link", "parcel_min_zoom",
+	"pola_ruang_url", "peta_pertanahan_url",
 	"contact_email", "announcement",
 }
 
@@ -49,6 +52,8 @@ func Defaults(c config.Config) Values {
 		ParcelSourceName:        c.ParcelSourceName,
 		ParcelSourceLink:        c.ParcelSourceLink,
 		ParcelMinZoom:           c.ParcelMinZoom,
+		PolaRuangURL:            c.PolaRuangURL,
+		PetaPertanahanURL:       c.PetaPertanahanURL,
 		ContactEmail:            c.ContactEmail,
 	}
 }
@@ -181,6 +186,11 @@ func Validate(v Values) error {
 	if v.ParcelMinZoom < 12 || v.ParcelMinZoom > 21 {
 		errs = append(errs, "zoom minimal persil 12–21")
 	}
+	for _, l := range []struct{ name, url string }{{"Pola Ruang", v.PolaRuangURL}, {"Peta Dasar Pertanahan", v.PetaPertanahanURL}} {
+		if err := validLayerURL(l.url); err != nil {
+			errs = append(errs, "URL "+l.name+": "+err.Error())
+		}
+	}
 	if v.ContactEmail != "" && !strings.Contains(v.ContactEmail, "@") {
 		errs = append(errs, "email kontak tidak valid")
 	}
@@ -263,4 +273,27 @@ func (s *Store) Save(ctx context.Context, patch map[string]json.RawMessage, rese
 		return Values{}, err
 	}
 	return s.Get(), nil
+}
+
+// validLayerURL: kosong, tile XYZ ({z},{x},{y}), atau WMS (parameter layers=…). Hanya http(s).
+func validLayerURL(raw string) error {
+	if raw == "" {
+		return nil
+	}
+	if len(raw) > 1000 {
+		return errors.New("terlalu panjang")
+	}
+	u, err := url.Parse(strings.NewReplacer("{z}", "0", "{x}", "0", "{y}", "0", "{s}", "a").Replace(raw))
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		return errors.New("harus http(s)://")
+	}
+	if strings.Contains(raw, "{z}") && strings.Contains(raw, "{x}") && strings.Contains(raw, "{y}") {
+		return nil
+	}
+	for k := range u.Query() {
+		if strings.EqualFold(k, "layers") {
+			return nil
+		}
+	}
+	return errors.New("wajib memuat {z},{x},{y} (tile XYZ) atau parameter layers= (WMS)")
 }
